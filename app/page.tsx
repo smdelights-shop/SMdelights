@@ -21,6 +21,7 @@ const businessJsonLd = {
   slogan: site.tagline,
   description: site.description,
   url: siteUrl,
+  email: site.email,
   logo: `${siteUrl}/images/brand/logo.webp`,
   image: `${siteUrl}/opengraph-image.jpg`,
   priceRange: "₹₹",

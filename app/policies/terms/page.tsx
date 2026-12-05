@@ -10,7 +10,7 @@ export default function Terms() {
     <PolicyPage title="Terms & Conditions">
       <p>
         These terms apply when you browse or order from the {site.name} website. By placing an order you agree to them.
-        {" "}<Confirm>{site.name} is run by [legal name of the owner / business], {site.locality}.</Confirm>
+        {" "}<Confirm>{site.name} is a home bakery{site.legalName && <> run by {site.legalName}</>} in {site.locality}.</Confirm>
       </p>
 
       <h2>Our products</h2>
@@ -21,7 +21,7 @@ export default function Terms() {
           If you have an allergy, please message us before ordering.
         </li>
         <li>Shelf life and storage guidance is shown on each product page. Please follow it for the best taste and food safety.</li>
-        <li><Confirm>FSSAI registration no.: [to be added].</Confirm></li>
+        {site.fssai && <li>FSSAI registration no.: {site.fssai}</li>}
       </ul>
 
       <h2>Orders</h2>

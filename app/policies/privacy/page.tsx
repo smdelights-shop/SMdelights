@@ -56,7 +56,7 @@ export default function Privacy() {
       </p>
 
       <h2>Contact / grievance officer</h2>
-      <p><Confirm>Grievance officer: [owner&apos;s name], {site.email || "[email address]"}</Confirm></p>
+      <p><Confirm>Grievance officer: {site.legalName ? `${site.legalName}, ` : "the owner of SM Delights, "}{site.email}</Confirm></p>
       <ContactBlock />
     </PolicyPage>
   );

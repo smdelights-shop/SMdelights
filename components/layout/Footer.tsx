@@ -50,6 +50,9 @@ export function Footer() {
                 <WhatsAppIcon width={18} height={18} /> Chat with us on WhatsApp
               </a>
             </li>
+            <li>
+              <a href={`mailto:${site.email}`} className="inline-block py-1.5 hover:text-ivory">{site.email}</a>
+            </li>
             <li className="text-ivory/60">Open daily {site.hours}</li>
             {site.instagramUrl && (
               <li>

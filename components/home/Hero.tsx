@@ -13,7 +13,8 @@ export function Hero() {
             <span className="block italic text-cocoa">where every bite delights.</span>
           </h1>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-muted">
-            Fudgy brownies, tea cakes, cookies and drinks — baked to order and delivered across Chennai.
+            Fudgy brownies, tea cakes, cookies and drinks — baked to order. Same-day delivery in Chennai, and courier
+            across South India.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/shop" size="lg">

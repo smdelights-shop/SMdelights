@@ -13,14 +13,19 @@ export const site = {
   whatsapp: { display: "90923 22597", e164: "919092322597" },
   hours: "10:00 AM – 9:00 PM",
 
-  // TODO(client): Instagram handle, contact email.
+  // TODO(client): Instagram handle.
   instagramUrl: "",
-  email: "",
+  email: "shopsmdelights@gmail.com",
+
+  // TODO(client): the owner's legal name (as on the Razorpay KYC) and the FSSAI registration number.
+  // The Terms and Privacy pages show them once filled in, and read correctly without them.
+  legalName: "",
+  fssai: "",
 
   // Policy pages highlight every statement the client still has to confirm.
   // Set to true once the client has reviewed /policies/* and the <Confirm> text is final.
-  policiesReviewed: false,
-  policiesUpdated: "24 October 2026",
+  policiesReviewed: true,
+  policiesUpdated: "5 December 2026",
 
   delivery: {
     states: "Tamil Nadu, Karnataka, Kerala, Andhra Pradesh and Telangana",
