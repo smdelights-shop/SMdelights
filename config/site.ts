@@ -19,7 +19,7 @@ export const site = {
 
   // TODO(client): the owner's legal name (as on the Razorpay KYC) and the FSSAI registration number.
   // The Terms and Privacy pages show them once filled in, and read correctly without them.
-  legalName: "",
+  legalName: "Monisha S R",
   fssai: "",
 
   // Policy pages highlight every statement the client still has to confirm.
