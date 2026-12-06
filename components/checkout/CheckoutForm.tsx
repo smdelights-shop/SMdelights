@@ -142,6 +142,9 @@ export function CheckoutForm({
 
       if (!res.ok) {
         setErrors(data.fields ?? {});
+        // On phones the Pay button is far below the fields, so take the customer to the first one to fix.
+        const firstField = Object.keys(data.fields ?? {})[0];
+        if (firstField) document.getElementById(firstField.replace("address.", ""))?.focus();
         if (Array.isArray(data.unavailable)) data.unavailable.forEach((id: string) => removeLine(id));
         setFormError(data.error ?? "Something went wrong. Please try again.");
         return;
@@ -177,14 +180,15 @@ export function CheckoutForm({
         )}
 
         <Section title="Your details" hint={prefill?.signedIn ? undefined : <>Have an account? <Link href="/account/login?next=/checkout" className="underline">Log in</Link></>}>
+          <p className="-mt-1 mb-4 text-xs text-muted"><span className="text-danger" aria-hidden>*</span> Required</p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="name" label="Full name" error={errors.name}>
+            <Field id="name" required label="Full name" error={errors.name}>
               <input id="name" className="field" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} {...field("name")} />
             </Field>
-            <Field id="phone" label="Mobile number (WhatsApp)" error={errors.phone}>
+            <Field id="phone" required label="Mobile number (WhatsApp)" error={errors.phone}>
               <input id="phone" className="field" type="tel" inputMode="tel" autoComplete="tel" required placeholder="98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} {...field("phone")} />
             </Field>
-            <Field id="email" label="Email (for your order confirmation)" error={errors.email} className="sm:col-span-2">
+            <Field id="email" required label="Email (for your order confirmation)" error={errors.email} className="sm:col-span-2">
               <input id="email" className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} {...field("email")} />
             </Field>
             <label className="flex items-start gap-2 text-sm sm:col-span-2">
@@ -218,8 +222,8 @@ export function CheckoutForm({
 
           {needsAddress && (
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <Field id="line1" label="House / flat no., street" error={errors["address.line1"]} className="sm:col-span-2">
-                <input id="line1" className="field" autoComplete="address-line1" value={address.line1} onChange={(e) => setAddress({ ...address, line1: e.target.value })} {...field("address.line1")} />
+              <Field id="line1" required label="House / flat no., street" error={errors["address.line1"]} className="sm:col-span-2">
+                <input id="line1" className="field" required autoComplete="address-line1" value={address.line1} onChange={(e) => setAddress({ ...address, line1: e.target.value })} {...field("address.line1")} />
               </Field>
               <Field id="line2" label="Landmark (optional)" error={errors["address.line2"]} className="sm:col-span-2">
                 <input id="line2" className="field" autoComplete="address-line2" value={address.line2} onChange={(e) => setAddress({ ...address, line2: e.target.value })} />
@@ -227,14 +231,14 @@ export function CheckoutForm({
               <Field id="area" label="Area (optional)">
                 <input id="area" className="field" value={address.area} onChange={(e) => setAddress({ ...address, area: e.target.value })} />
               </Field>
-              <Field id="pincode" label="Pincode" error={errors["address.pincode"]}>
-                <input id="pincode" className="field" inputMode="numeric" autoComplete="postal-code" maxLength={6} value={address.pincode} onChange={(e) => setAddress({ ...address, pincode: e.target.value.replace(/\D/g, "") })} {...field("address.pincode")} />
+              <Field id="pincode" required label="Pincode" error={errors["address.pincode"]}>
+                <input id="pincode" className="field" required inputMode="numeric" autoComplete="postal-code" maxLength={6} value={address.pincode} onChange={(e) => setAddress({ ...address, pincode: e.target.value.replace(/\D/g, "") })} {...field("address.pincode")} />
               </Field>
-              <Field id="city" label="City" error={errors["address.city"]}>
-                <input id="city" className="field" autoComplete="address-level2" value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} {...field("address.city")} />
+              <Field id="city" required label="City" error={errors["address.city"]}>
+                <input id="city" className="field" required autoComplete="address-level2" value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} {...field("address.city")} />
               </Field>
-              <Field id="state" label="State" error={errors["address.state"]}>
-                <input id="state" className="field" autoComplete="address-level1" value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })} {...field("address.state")} />
+              <Field id="state" required label="State" error={errors["address.state"]}>
+                <input id="state" className="field" required autoComplete="address-level1" value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })} {...field("address.state")} />
               </Field>
               {pincodeComplete && zone && !deliveryProblem && (
                 <p className="text-sm text-success sm:col-span-2">
@@ -264,7 +268,7 @@ export function CheckoutForm({
 
           {fulfilment === "pickup" && (
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <Field id="deliveryDate" label="Pickup date" error={errors.deliveryDate}>
+              <Field id="deliveryDate" required label="Pickup date" error={errors.deliveryDate}>
                 <input id="deliveryDate" type="date" className="field" required min={minDate} max={maxDate} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} {...field("deliveryDate")} />
               </Field>
               <p className="self-end pb-3 text-xs text-muted">
@@ -373,10 +377,13 @@ function Section({ title, hint, children }: { title: string; hint?: ReactNode; c
   );
 }
 
-function Field({ id, label, error, className, children }: { id: string; label: string; error?: string; className?: string; children: ReactNode }) {
+function Field({ id, label, required, error, className, children }: { id: string; label: string; required?: boolean; error?: string; className?: string; children: ReactNode }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="label">{label}</label>
+      <label htmlFor={id} className="label">
+        {label}
+        {required && <span className="text-danger" aria-hidden> *</span>}
+      </label>
       {children}
       {error && <p id={`${id}-error`} className="mt-1 text-sm text-danger">{error}</p>}
     </div>
