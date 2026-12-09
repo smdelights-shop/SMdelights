@@ -187,17 +187,31 @@ export function ownerEmail(o: NotifyOrder) {
 }
 
 /** Pre-filled WhatsApp message a fast-delivery customer sends to the shop. */
-export function fastDeliveryWhatsAppText(o: NotifyOrder) {
+/**
+ * The whole order as a WhatsApp message the customer sends from the order page. Sending it
+ * opens a chat the owner answers from the WhatsApp Business app — free, unlike API messages.
+ */
+export function orderWhatsAppText(o: NotifyOrder) {
+  const fast = o.fulfilment === "fast_whatsapp";
   return [
-    `Hi SM Delights! I'd like fast delivery for order ${o.order_number}.`,
+    fast ? `Hi SM Delights! I'd like fast delivery for order ${o.order_number}.` : `Hi SM Delights! I've placed order ${o.order_number} on the website.`,
     "",
     ...o.items.map((i) => `• ${i.quantity} × ${i.product_name} (${i.variant_label})${i.note ? ` — ${i.note}` : ""}`),
     `Subtotal: ${formatPrice(o.subtotal_paise)}`,
+    // Fast delivery's charge is agreed in this chat, so there is no total yet.
+    ...(fast
+      ? []
+      : [
+          o.fulfilment === "pickup" ? "Pickup: free" : `Courier${o.zone_name ? ` (${o.zone_name})` : ""}: ${formatPrice(o.delivery_fee_paise)}`,
+          `Total: ${formatPrice(o.total_paise)} — ${paymentSummary(o)}`,
+        ]),
     "",
     `Name: ${o.customer_name}`,
     `Phone: +91 ${o.customer_phone}`,
     `Email: ${o.customer_email ?? ""}`,
-    `Address: ${addressLine(o)}`,
+    o.fulfilment === "pickup"
+      ? `Pickup${o.delivery_date ? ` on ${formatDate(o.delivery_date)}` : ""}`
+      : `Address: ${addressLine(o)}`,
     o.customer_note ? `Note: ${o.customer_note}` : "",
   ]
     .filter((l, i, all) => l !== "" || all[i - 1] !== "")

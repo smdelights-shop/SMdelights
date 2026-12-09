@@ -8,7 +8,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { CheckIcon, ClockIcon, WhatsAppIcon } from "@/components/ui/icons";
 import { site, whatsappLink } from "@/config/site";
 import { formatDate, formatPrice } from "@/lib/format";
-import { fastDeliveryWhatsAppText } from "@/lib/notify/messages";
+import { orderWhatsAppText } from "@/lib/notify/messages";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -59,8 +59,9 @@ async function OrderDetails({ params, searchParams }: PageProps<"/order/[id]">) 
   const awaitingOnlinePayment = order.status === "pending" && order.payment_method === "razorpay";
   const paid = Boolean(order.paid_at);
   const fast = order.fulfilment === "fast_whatsapp";
-  const waMessage = fast && order.status === "pending" ? fastDeliveryWhatsAppText(order) : `Hi SM Delights! My order number is ${order.order_number}.`;
-  const waHref = whatsappLink(undefined, waMessage);
+  const waHref = whatsappLink(undefined, orderWhatsAppText(order));
+  // Every placed order offers to send its details on WhatsApp; unpaid online orders pay first.
+  const offerWhatsApp = !awaitingOnlinePayment && order.status !== "cancelled";
 
   return (
     <>
@@ -92,12 +93,13 @@ async function OrderDetails({ params, searchParams }: PageProps<"/order/[id]">) 
                   : `${site.delivery.dispatch}, then ${site.delivery.courier.charAt(0).toLowerCase()}${site.delivery.courier.slice(1)}. We'll keep you posted on WhatsApp.`}
         </p>
         {awaitingOnlinePayment && <CompletePayment orderId={order.id} token={order.access_token} />}
-        {fast && order.status === "pending" && (
+        {offerWhatsApp && (
           <>
             <a href={waHref} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "lg", "mt-6")}>
               <WhatsAppIcon width={20} height={20} /> Send my order on WhatsApp
             </a>
-            {wa === "1" && <OpenWhatsApp href={waHref} storageKey={`smd-wa-${order.id}`} />}
+            {!fast && <p className="mt-2 text-xs text-muted">Sends your order details to us, so we can reply right there.</p>}
+            {fast && order.status === "pending" && wa === "1" && <OpenWhatsApp href={waHref} storageKey={`smd-wa-${order.id}`} />}
           </>
         )}
         <p className="mx-auto mt-4 max-w-lg text-sm text-muted">
@@ -165,8 +167,8 @@ async function OrderDetails({ params, searchParams }: PageProps<"/order/[id]">) 
       </section>
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        {!(fast && order.status === "pending") && (
-          <a href={waHref} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "lg")}>
+        {!offerWhatsApp && (
+          <a href={whatsappLink(undefined, `Hi SM Delights! My order number is ${order.order_number}.`)} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "lg")}>
             <WhatsAppIcon width={20} height={20} /> Message us about this order
           </a>
         )}

@@ -219,3 +219,30 @@ test("WhatsApp links go to the one shop number with the question pre-filled", as
   assert.equal(new URL(href).searchParams.get("text"), "Hi SM Delights! Is the pistachio brownie available today? 2 pcs & a tub");
   assert.equal(whatsappLink(), "https://wa.me/919092322597");
 });
+
+test("order WhatsApp text: full order for pickup and courier, no total for fast delivery", async () => {
+  const { orderWhatsAppText } = await mod("lib/notify/messages.ts");
+  const base = {
+    id: crypto.randomUUID(), access_token: crypto.randomUUID(), order_number: "SMD-1042",
+    customer_name: "Asha Kumar", customer_phone: "9876543210", customer_email: "asha@example.com",
+    address_line1: "12 Main Rd", address_line2: null, area: null, city: "Kochi", state: "Kerala", pincode: "682001",
+    zone_name: "Kerala", delivery_date: null, subtotal_paise: 20000, delivery_fee_paise: 9000, total_paise: 29000,
+    payment_method: "razorpay", paid_at: "2026-12-01T10:00:00Z", is_demo: false, customer_note: null, whatsapp_opt_in: true,
+    items: [{ id: "1", product_name: "KitKat Brownie", variant_label: "Per piece", unit_price_paise: 10000, quantity: 2, line_total_paise: 20000, note: null }],
+  };
+  const courier = orderWhatsAppText({ ...base, fulfilment: "delivery" });
+  assert.match(courier, /placed order SMD-1042/);
+  assert.match(courier, /• 2 × KitKat Brownie \(Per piece\)/);
+  assert.match(courier, /Courier \(Kerala\): ₹90/);
+  assert.match(courier, /Total: ₹290 — Paid online/);
+  assert.match(courier, /Address: 12 Main Rd, Kochi, Kerala, 682001/);
+
+  const pickup = orderWhatsAppText({ ...base, fulfilment: "pickup", delivery_fee_paise: 0, total_paise: 20000, payment_method: "pay_at_pickup", paid_at: null, delivery_date: "2026-12-12" });
+  assert.match(pickup, /Pickup: free/);
+  assert.match(pickup, /Total: ₹200 — Pay by cash or UPI at pickup/);
+  assert.doesNotMatch(pickup, /Address:/);
+
+  const fast = orderWhatsAppText({ ...base, fulfilment: "fast_whatsapp", payment_method: "whatsapp", paid_at: null, city: "Chennai", pincode: "600099" });
+  assert.match(fast, /fast delivery for order SMD-1042/);
+  assert.doesNotMatch(fast, /Total:/);
+});
