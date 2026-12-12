@@ -93,6 +93,7 @@ The files are in the `supabase/` folder. For **each** file:
 | 5 | `05_make_admin.sql` | **Run this later** — in step 2.5, after you've signed up on the site |
 | 6 | `06_remove_products.sql` | Removes the Brownie Family Box, Fruit & Nut Cake and Cookie Tin; sets the new photos |
 | 7 | `07_delivery_and_notifications.sql` | Courier delivery (zones for TN, Karnataka, Kerala, Andhra; weight-based rates), fast delivery on WhatsApp, product weights, and the order-notification log. The last step lists the six delivery areas |
+| 8 | `08_refunds.sql` | The refunds log behind the **Refunds** box on the admin order page |
 
 ⚠ **`07` must be run before the new website code goes live** (on your computer or Vercel) — the shop reads the new
 weight and courier-rate columns and shows an error without them.
@@ -160,7 +161,8 @@ A webhook lets Razorpay tell the site "this order was paid" even if the customer
 2. **Webhook URL:** `https://YOUR-DOMAIN/api/razorpay/webhook` — use your Vercel address from step 5 until the
    custom domain is live (e.g. `https://smdelights.vercel.app/api/razorpay/webhook`). Razorpay can't reach `localhost`.
 3. **Secret:** make up a long random password (e.g. from your password manager) and save it → `RAZORPAY_WEBHOOK_SECRET`.
-4. **Active events:** tick `payment.captured`, `payment.failed` and `order.paid`. Save.
+4. **Active events:** tick `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed` and
+   `refund.failed`. Save.
 
 ### 3.3 Activate the account for real payments (KYC)
 
@@ -187,7 +189,8 @@ In the Razorpay dashboard, complete **Activation / KYC**. Have these ready:
 2. Create the webhook again in Live Mode (same URL and events; a new secret).
 3. In **Vercel → Settings → Environment Variables**, replace the three Razorpay values with the live ones (step 5.3),
    then **redeploy** (Deployments → ⋯ → Redeploy).
-4. Place one small real order (e.g. a ₹69 hot chocolate for pickup) and refund it from the Razorpay dashboard to confirm everything works.
+4. Place one small real order (e.g. a ₹69 hot chocolate for pickup) and refund it from the admin order page
+   (**Refunds → Refund through Razorpay**) to confirm everything works.
 
 ---
 
@@ -354,8 +357,11 @@ reviews waiting for approval, and last-30-day paid sales. The page refreshes its
 - **Notifications** — shows whether the customer's confirmation (email + WhatsApp) and your alert went out, with
   **Retry / Send again** buttons.
 - **Private note** — only admins see it.
-- Refunds for online payments are made from the **Razorpay dashboard** (Transactions → the payment → Refund).
-  Then set the order to *Cancelled* here, with a note.
+- **Refunds** — on any paid order: enter the amount (all of it, or less for a partial refund, e.g. one damaged item)
+  and a reason. Online payments go back to the customer's UPI / card / bank through Razorpay; for cash or UPI paid at
+  pickup, pay the customer back yourself and press **Record refund**. A full refund can also mark the order
+  *Cancelled*. The customer gets a refund email and sees the refund on their order page. Refunds made directly in
+  the Razorpay dashboard show up here too (through the webhook).
 
 **Products**
 - **Add product**, or tap any product to edit its name, description, shelf life, sizes and prices (in rupees),

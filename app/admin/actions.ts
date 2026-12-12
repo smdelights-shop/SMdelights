@@ -5,8 +5,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin, rupeesToPaise, slugify } from "@/lib/admin";
 import { CACHE_TAGS } from "@/lib/catalog";
+import { formatPrice } from "@/lib/format";
 import { resendNotification } from "@/lib/notify";
-import type { OrderStatus } from "@/lib/types";
+import { isEmailConfigured, sendEmail } from "@/lib/notify/email";
+import { refundEmail } from "@/lib/notify/messages";
+import { createRazorpayRefund } from "@/lib/razorpay";
+import { refundablePaise, refundStatusFromRazorpay, type Refund } from "@/lib/refunds";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { Order, OrderStatus } from "@/lib/types";
 
 export type AdminState = { ok?: string; error?: string } | null;
 
@@ -64,6 +70,87 @@ export async function saveOrderNote(formData: FormData) {
   const note = String(formData.get("admin_note") ?? "").slice(0, 2000);
   await supabase.from("orders").update({ admin_note: note || null }).eq("id", id);
   revalidatePath(`/admin/orders/${id}`);
+}
+
+/**
+ * Refunds a paid order. Online payments go back through Razorpay to the customer's UPI / card / bank;
+ * cash or UPI-at-pickup payments are paid back by hand and only recorded here. Refunds are written
+ * with the service role, like payments.
+ */
+export async function refundOrder(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const { user } = await requireAdmin();
+  const parsed = z
+    .object({ id: z.uuid(), amount: z.string(), reason: z.string().trim().max(300).optional(), cancel: z.boolean() })
+    .safeParse({
+      id: formData.get("id"),
+      amount: String(formData.get("amount") ?? ""),
+      reason: formData.get("reason") || undefined,
+      cancel: formData.get("cancel") === "on",
+    });
+  if (!parsed.success) return { error: "Check the amount and the reason (300 characters at most)." };
+  const { id, reason, cancel } = parsed.data;
+  const amountPaise = rupeesToPaise(parsed.data.amount);
+  if (!amountPaise) return { error: "Enter the amount to refund, e.g. 290" };
+
+  const db = createAdminClient();
+  const { data } = await db
+    .from("orders")
+    .select("*, payments(status, razorpay_payment_id)")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return { error: "Order not found" };
+  const order = data as Order & { payments: { status: string; razorpay_payment_id: string | null }[] };
+  const { data: earlier, error: refundsError } = await db.from("refunds").select("amount_paise, status").eq("order_id", id);
+  if (refundsError) return { error: "Refunds aren't set up yet: run supabase/08_refunds.sql in Supabase first." };
+
+  const refundable = refundablePaise(order, earlier as Pick<Refund, "amount_paise" | "status">[]);
+  if (!refundable) return { error: order.paid_at ? "This order has already been fully refunded." : "This order hasn't been paid, so there's nothing to refund." };
+  if (amountPaise > refundable) return { error: `You can refund at most ${formatPrice(refundable)}.` };
+
+  const online = order.payment_method === "razorpay" && !order.is_demo;
+  let refund: { method: Refund["method"]; status: Refund["status"]; razorpay_refund_id?: string; razorpay_payment_id?: string };
+  if (online) {
+    const paymentId = order.payments.find((p) => p.status === "captured" && p.razorpay_payment_id)?.razorpay_payment_id;
+    if (!paymentId) return { error: "No completed Razorpay payment found for this order. Refund it from the Razorpay dashboard instead." };
+    try {
+      const r = await createRazorpayRefund({ paymentId, amountPaise, notes: { source: "admin", order: order.order_number, ...(reason ? { reason } : {}) } });
+      refund = { method: "razorpay", status: refundStatusFromRazorpay(r.status), razorpay_refund_id: r.id, razorpay_payment_id: paymentId };
+    } catch (e) {
+      return { error: `Razorpay didn't accept the refund: ${e instanceof Error ? e.message : String(e)}` };
+    }
+  } else {
+    refund = { method: "manual", status: "processed" };
+  }
+
+  const row = { order_id: id, amount_paise: amountPaise, reason: reason ?? null, created_by: user.id, ...refund };
+  const { error } = await db.from("refunds").insert(row);
+  // The webhook may have recorded this Razorpay refund a moment earlier: keep its status, add who and why.
+  if (error?.code === "23505" && refund.razorpay_refund_id) {
+    await db.from("refunds").update({ reason: row.reason, created_by: user.id }).eq("razorpay_refund_id", refund.razorpay_refund_id);
+  } else if (error) {
+    console.error(`refund recorded in Razorpay but not saved (${order.order_number})`, error.message);
+    return { error: `The refund went through, but saving it here failed: ${error.message}. Note it on the order.` };
+  }
+
+  const fullyRefunded = amountPaise === refundable;
+  const status: OrderStatus = cancel && fullyRefunded ? "cancelled" : order.status;
+  if (status !== order.status) await db.from("orders").update({ status }).eq("id", id);
+  await db.from("order_status_history").insert({
+    order_id: id,
+    status,
+    note: `Refunded ${formatPrice(amountPaise)}${online ? " via Razorpay" : " (paid back by hand)"}${reason ? ` — ${reason}` : ""}`,
+    changed_by: user.id,
+  });
+
+  if (isEmailConfigured && order.customer_email) {
+    await sendEmail({ to: order.customer_email, ...refundEmail(order, amountPaise, refund.method), replyTo: process.env.OWNER_EMAIL || undefined }).catch((e) =>
+      console.error(`refund email failed (${order.order_number})`, e instanceof Error ? e.message : e),
+    );
+  }
+
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/admin/orders");
+  return { ok: online ? `Refund of ${formatPrice(amountPaise)} sent through Razorpay.` : `Refund of ${formatPrice(amountPaise)} recorded.` };
 }
 
 /** "Resend" on the admin order page: sends one email / WhatsApp message again. */

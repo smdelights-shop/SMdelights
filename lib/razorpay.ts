@@ -15,19 +15,24 @@ export const isDemoMode = !keyId;
 export const razorpayKeyId = keyId;
 
 export type RazorpayOrder = { id: string; amount: number; currency: string; status: string };
+export type RazorpayRefund = { id: string; payment_id: string; amount: number; status: string };
+
+function authHeaders() {
+  if (!keyId || !keySecret) throw new Error("Razorpay keys are not configured");
+  return {
+    Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
+    "Content-Type": "application/json",
+  };
+}
 
 export async function createRazorpayOrder(params: {
   amountPaise: number;
   receipt: string;
   notes: Record<string, string>;
 }): Promise<RazorpayOrder> {
-  if (!keyId || !keySecret) throw new Error("Razorpay keys are not configured");
   const res = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
-      "Content-Type": "application/json",
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       amount: params.amountPaise,
       currency: "INR",
@@ -39,6 +44,25 @@ export async function createRazorpayOrder(params: {
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     throw new Error(`Razorpay order creation failed (${res.status}): ${detail.slice(0, 300)}`);
+  }
+  return res.json();
+}
+
+/** Refunds (part of) a captured payment to the customer's original payment method. */
+export async function createRazorpayRefund(params: {
+  paymentId: string;
+  amountPaise: number;
+  notes: Record<string, string>;
+}): Promise<RazorpayRefund> {
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(params.paymentId)}/refund`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ amount: params.amountPaise, speed: "normal", notes: params.notes }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: { description?: string } };
+    throw new Error(data.error?.description ?? `Razorpay refund failed (${res.status})`);
   }
   return res.json();
 }

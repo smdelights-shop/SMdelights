@@ -9,6 +9,7 @@ import { CheckIcon, ClockIcon, WhatsAppIcon } from "@/components/ui/icons";
 import { site, whatsappLink } from "@/config/site";
 import { formatDate, formatPrice } from "@/lib/format";
 import { orderWhatsAppText } from "@/lib/notify/messages";
+import type { Refund } from "@/lib/refunds";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -55,6 +56,15 @@ async function OrderDetails({ params, searchParams }: PageProps<"/order/[id]">) 
       </div>
     );
   }
+
+  // The order itself was authorised above (token or owner), so its refunds can be read with the service role.
+  const { data: refundRows } = await createAdminClient()
+    .from("refunds")
+    .select("id, amount_paise, method, status, created_at")
+    .eq("order_id", order.id)
+    .neq("status", "failed")
+    .order("created_at");
+  const refunds = (refundRows ?? []) as Pick<Refund, "id" | "amount_paise" | "method" | "status" | "created_at">[];
 
   const awaitingOnlinePayment = order.status === "pending" && order.payment_method === "razorpay";
   const paid = Boolean(order.paid_at);
@@ -152,6 +162,21 @@ async function OrderDetails({ params, searchParams }: PageProps<"/order/[id]">) 
             <dd>{fast ? "Confirmed on WhatsApp" : order.delivery_fee_paise ? formatPrice(order.delivery_fee_paise) : "Free"}</dd>
           </div>
           <div className="flex justify-between font-serif text-2xl"><dt>Total</dt><dd>{formatPrice(order.total_paise)}</dd></div>
+          {refunds.map((r) => (
+            <div key={r.id} className="flex justify-between gap-3 text-success">
+              <dt>
+                Refunded {formatDate(r.created_at)}
+                <span className="block text-xs text-muted">
+                  {r.method === "manual"
+                    ? "Paid back to you directly"
+                    : r.status === "processed"
+                      ? "Sent back to your payment method — your bank may take 5–7 working days to show it"
+                      : "On its way back to your payment method"}
+                </span>
+              </dt>
+              <dd>−{formatPrice(r.amount_paise)}</dd>
+            </div>
+          ))}
         </dl>
 
         {order.fulfilment !== "pickup" && (

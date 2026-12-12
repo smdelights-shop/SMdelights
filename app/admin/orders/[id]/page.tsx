@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { markPaidInPerson, resendOrderNotification, saveOrderNote } from "@/app/admin/actions";
+import { RefundForm } from "@/components/admin/RefundForm";
 import { StatusForm } from "@/components/admin/StatusForm";
 import { Card, Pill, StatusBadge } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
@@ -7,6 +8,7 @@ import { WhatsAppIcon } from "@/components/ui/icons";
 import { site, whatsappLink } from "@/config/site";
 import { requireAdmin } from "@/lib/admin";
 import { formatDate, formatDateTime, formatPrice, formatWeight } from "@/lib/format";
+import { refundablePaise, type Refund } from "@/lib/refunds";
 import { FULFILMENT_LABEL, ORDER_STATUS_LABEL, type Order, type OrderItem, type OrderStatus, type PaymentMethod } from "@/lib/types";
 
 const NOTIFY_ORDER = ["customer/email", "customer/whatsapp", "owner/email", "owner/whatsapp"];
@@ -31,6 +33,11 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
     )
     .eq("id", id)
     .maybeSingle();
+  // Read separately so the page still works before supabase/08_refunds.sql has been run.
+  const { data: refundRows } = await supabase
+    .from("refunds")
+    .select("id, amount_paise, method, status, razorpay_refund_id, reason, created_at")
+    .eq("order_id", id);
   if (!data) return <p>Order not found. <Link href="/admin/orders" className="underline">Back to orders</Link></p>;
 
   const order = data as Order & {
@@ -39,6 +46,8 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
     payments: { status: string; method: string | null; source: string; amount_paise: number; razorpay_payment_id: string | null; created_at: string }[];
     notifications: { audience: "customer" | "owner"; channel: "email" | "whatsapp"; status: string; detail: string | null; attempts: number; updated_at: string }[];
   };
+  const refunds = (refundRows ?? []) as Refund[];
+  const refundable = refundablePaise(order, refunds);
   const phone = `91${order.customer_phone}`;
   const waText = `Hi ${order.customer_name.split(" ")[0]}! This is SM Delights about your order ${order.order_number}.`;
 
@@ -190,6 +199,37 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               </form>
             )}
           </Card>
+
+          {(order.paid_at || refunds.length > 0) && (
+            <Card>
+              <h3 className="font-serif text-xl">Refunds</h3>
+              {refunds.length ? (
+                <ul className="mt-2 space-y-2 text-sm">
+                  {refunds
+                    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+                    .map((r) => (
+                      <li key={r.id}>
+                        <strong className="font-medium">{formatPrice(r.amount_paise)}</strong>{" "}
+                        <Pill tone={r.status === "processed" ? "good" : r.status === "failed" ? "warn" : "neutral"}>
+                          {r.status === "pending" ? "on its way" : r.status}
+                        </Pill>
+                        <span className="block text-xs text-muted">
+                          {formatDateTime(r.created_at)} · {r.method === "razorpay" ? `Razorpay ${r.razorpay_refund_id ?? ""}` : "paid back by hand"}
+                          {r.reason && ` · ${r.reason}`}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-sm text-muted">No refunds.</p>
+              )}
+              {refundable > 0 ? (
+                <RefundForm key={refundable} id={order.id} refundablePaise={refundable} online={order.payment_method === "razorpay" && !order.is_demo} />
+              ) : (
+                <p className="mt-2 text-sm text-muted">Fully refunded.</p>
+              )}
+            </Card>
+          )}
 
           <Card>
             <form action={saveOrderNote} className="space-y-2">

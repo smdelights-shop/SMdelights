@@ -159,6 +159,35 @@ export function customerEmail(o: NotifyOrder) {
   return { subject, html, text };
 }
 
+/** Sent when a refund is made from the admin order page. */
+export function refundEmail(o: Order, amountPaise: number, method: "razorpay" | "manual") {
+  const amount = formatPrice(amountPaise);
+  const subject = `Refund of ${amount} for your SM Delights order ${o.order_number}`;
+  const first = o.customer_name.split(" ")[0];
+  const how =
+    method === "razorpay"
+      ? "It's on its way back to the payment method you used (UPI, card or bank). Your bank usually shows it within 5–7 working days."
+      : "We've paid it back to you directly by UPI or bank transfer.";
+  const html = layout(
+    subject,
+    `<p style="font-size:20px;font-family:Georgia,serif;margin:0 0 8px">Hi ${esc(first)},</p>
+     <p style="margin:0 0 16px">We've refunded <strong>${esc(amount)}</strong> for your order <strong>${esc(o.order_number)}</strong>.</p>
+     <p style="margin:0 0 16px;padding:12px 14px;background:${C.ivory};border-radius:12px">${esc(how)}</p>
+     <p style="text-align:center;margin:24px 0">${button(orderLink(o), "View your order")}</p>
+     <p style="margin:0;text-align:center;font-size:14px;color:${C.muted}">Questions? WhatsApp us on ${esc(phones)}.</p>`,
+  );
+  const text = [
+    `Hi ${first},`,
+    "",
+    `We've refunded ${amount} for your SM Delights order ${o.order_number}.`,
+    how,
+    "",
+    `View your order: ${orderLink(o)}`,
+    `Questions? WhatsApp us on ${phones}.`,
+  ].join("\n");
+  return { subject, html, text };
+}
+
 export function ownerEmail(o: NotifyOrder) {
   const subject = `New order ${o.order_number} — ${formatPrice(o.total_paise)} · ${FULFILMENT_LABEL[o.fulfilment]}`;
   const details = `<p style="margin:0 0 16px"><strong>${esc(o.customer_name)}</strong> · <a href="tel:+91${esc(o.customer_phone)}">+91 ${esc(o.customer_phone)}</a> · ${esc(o.customer_email ?? "")}</p>

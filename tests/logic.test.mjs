@@ -246,3 +246,31 @@ test("order WhatsApp text: full order for pickup and courier, no total for fast 
   assert.match(fast, /fast delivery for order SMD-1042/);
   assert.doesNotMatch(fast, /Total:/);
 });
+
+test("refunds: only paid orders, never more than was paid, failed refunds don't count", async () => {
+  const { refundablePaise, refundedPaise, refundStatusFromRazorpay } = await mod("lib/refunds.ts");
+  const paid = { paid_at: "2026-12-01T10:00:00Z", total_paise: 29000 };
+  assert.equal(refundablePaise({ ...paid, paid_at: null }, []), 0);
+  assert.equal(refundablePaise(paid, []), 29000);
+  const refunds = [
+    { amount_paise: 9000, status: "processed" },
+    { amount_paise: 5000, status: "pending" },
+    { amount_paise: 29000, status: "failed" },
+  ];
+  assert.equal(refundedPaise(refunds), 14000);
+  assert.equal(refundablePaise(paid, refunds), 15000);
+  assert.equal(refundablePaise(paid, [{ amount_paise: 29000, status: "processed" }]), 0);
+  assert.equal(refundStatusFromRazorpay("processed"), "processed");
+  assert.equal(refundStatusFromRazorpay("failed"), "failed");
+  assert.equal(refundStatusFromRazorpay("created"), "pending");
+});
+
+test("refund email: amount, order number and how the money comes back", async () => {
+  const { refundEmail } = await mod("lib/notify/messages.ts");
+  const order = { id: crypto.randomUUID(), access_token: crypto.randomUUID(), order_number: "SMD-1042", customer_name: "<b>Asha</b> Kumar" };
+  const online = refundEmail(order, 9000, "razorpay");
+  assert.equal(online.subject, "Refund of ₹90 for your SM Delights order SMD-1042");
+  assert.match(online.text, /5–7 working days/);
+  assert.ok(!online.html.includes("<b>Asha"));
+  assert.match(refundEmail(order, 9000, "manual").text, /paid it back to you directly/);
+});
