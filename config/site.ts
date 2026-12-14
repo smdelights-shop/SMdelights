@@ -13,8 +13,7 @@ export const site = {
   whatsapp: { display: "90923 22597", e164: "919092322597" },
   hours: "10:00 AM – 9:00 PM",
 
-  // TODO(client): Instagram handle.
-  instagramUrl: "",
+  instagramUrl: "https://www.instagram.com/smdelightdesserts.in/",
   email: "shopsmdelights@gmail.com",
 
   // TODO(client): the owner's legal name (as on the Razorpay KYC) and the FSSAI registration number.

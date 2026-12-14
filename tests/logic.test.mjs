@@ -274,3 +274,20 @@ test("refund email: amount, order number and how the money comes back", async ()
   assert.ok(!online.html.includes("<b>Asha"));
   assert.match(refundEmail(order, 9000, "manual").text, /paid it back to you directly/);
 });
+
+test("orders CSV: header, rupees, quoting and formula guard", async () => {
+  const { ordersCsv } = await mod("lib/orders-csv.ts");
+  const csv = ordersCsv([{
+    order_number: "SMD-1001", created_at: "2026-12-14T06:30:00Z", status: "paid", customer_name: "=HYPERLINK(\"x\")",
+    customer_phone: "+919000000000", customer_email: "a@b.in", fulfilment: "pickup", delivery_date: "2026-12-16",
+    subtotal_paise: 69900, delivery_fee_paise: 0, total_paise: 69900, payment_method: "razorpay", paid_at: null,
+    customer_note: "Less sugar, please", order_items: [{ quantity: 1, product_name: "Brownie Duo", variant_label: "½ kg", note: "KitKat, Nutella" }],
+  }]);
+  assert.ok(csv.startsWith("\uFEFFOrder,Placed,Status"));
+  const row = csv.split("\r\n")[1];
+  assert.match(row, /^SMD-1001,/);
+  assert.match(row, /"'=HYPERLINK\(""x""\)"/);
+  assert.match(row, /,\+919000000000,/);
+  assert.match(row, /,699\.00,0\.00,699\.00,Online \(Razorpay\),,"Less sugar, please"$/);
+  assert.match(row, /Brownie Duo \(½ kg\) — ""KitKat, Nutella""/);
+});

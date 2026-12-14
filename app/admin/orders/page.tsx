@@ -60,6 +60,13 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
           </li>
         ))}
       </ul>
+      <a
+        href={`/admin/orders/export?${new URLSearchParams({ ...(status !== "all" && { status }), ...(date && { date }), ...(q && { q }) })}`}
+        className="inline-block rounded-full border border-line bg-paper px-4 py-2 text-sm hover:bg-cream"
+        download
+      >
+        Download orders
+      </a>
       {date && <p className="text-sm">Showing orders due on <strong>{formatDate(date)}</strong> · <Link href="/admin/orders" className="underline">clear</Link></p>}
 
       {!orders?.length ? (
