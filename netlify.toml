@@ -1,0 +1,6 @@
+# Netlify settings (Vercel ignores this file). Next.js itself needs no config here: Netlify detects it.
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "22"
