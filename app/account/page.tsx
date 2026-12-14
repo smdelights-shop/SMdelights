@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { deleteAddress, signOut } from "./actions";
+import { deleteAddress } from "./actions";
 import { FormMessage } from "@/components/account/AuthCard";
+import { LogoutButton } from "@/components/account/LogoutButton";
 import { OrderList, type OrderSummary } from "@/components/account/OrderList";
 import { ProfileForm } from "@/components/account/ProfileForm";
-import { Button } from "@/components/ui/Button";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -52,9 +52,7 @@ async function AccountContent({ searchParams }: Pick<PageProps<"/account">, "sea
           {profile?.role === "admin" && (
             <Link href="/admin" className="inline-flex h-11 items-center rounded-full bg-caramel px-5 text-sm font-medium text-ivory">Admin panel</Link>
           )}
-          <form action={signOut}>
-            <Button variant="ghost" type="submit">Log out</Button>
-          </form>
+          <LogoutButton />
         </div>
       </div>
       {updated === "password" && <div className="mt-6"><FormMessage kind="success">Your password has been updated.</FormMessage></div>}

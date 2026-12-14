@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { safeNext } from "@/lib/safe-redirect";
@@ -9,7 +9,6 @@ import { createClient } from "@/lib/supabase/client";
 import { FormMessage } from "./AuthCard";
 
 export function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const linkError = params.get("error") === "link";
@@ -23,8 +22,8 @@ export function LoginForm() {
     setBusy(true);
     setError(null);
     const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       setError(
         error.message.toLowerCase().includes("email not confirmed")
           ? "Please confirm your email first — check your inbox for the link we sent."
@@ -32,8 +31,9 @@ export function LoginForm() {
       );
       return;
     }
-    router.replace(next);
-    router.refresh();
+    // A full page load picks up the new login everywhere (header, account, admin). The button stays busy
+    // until the next page opens, so it can't look stuck or be pressed twice.
+    window.location.assign(next);
   }
 
   return (

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
@@ -8,7 +7,6 @@ import { phoneSchema } from "@/lib/validation";
 import { FormMessage } from "./AuthCard";
 
 export function SignupForm() {
-  const router = useRouter();
   const [form, setForm] = useState({ name: "", phone: "", email: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -32,16 +30,19 @@ export function SignupForm() {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
       },
     });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       setError(error.message.toLowerCase().includes("already") ? "An account with this email already exists. Try logging in." : error.message);
       return;
     }
     // With email confirmation on (recommended) there's no session yet.
-    if (data.session) {
-      router.replace("/account");
-      router.refresh();
-    } else setSentTo(form.email.trim());
+    // Logged straight in: full page load, button stays busy until the account page opens.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load is the point here
+    if (data.session) window.location.assign("/account");
+    else {
+      setBusy(false);
+      setSentTo(form.email.trim());
+    }
   }
 
   if (sentTo) {
